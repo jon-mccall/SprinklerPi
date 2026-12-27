@@ -1,0 +1,16 @@
+[Unit]
+Description=Sprinkler manual controller
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+WorkingDirectory=%h/sprinkler-web
+ExecStart=%h/sprinkler-web/SprinklerWeb
+EnvironmentFile=%h/.config/sprinkler-web/controller.env
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target

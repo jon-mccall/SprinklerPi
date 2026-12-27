@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sprinklers</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+    <script src="devices.js" defer></script>
+    <script src="programs.js" defer></script>
+</head>
+<body>
+    <header>
+        <div class="wrap bar">
+            <div class="brand">
+                <svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                    <path d="M4 30h28M14 30v-6h8v6M18 19V6M13 19Q10 9 3 13M23 19q3-10 10-6M12 10l-2-3m14 3 2-3M4 19h2m24 0h2"/>
+                </svg>
+                Sprinklers
+            </div>
+            <span id="mode">Connecting</span>
+            <button id="stop" type="button">
+                <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="2" fill="currentColor"/></svg>
+                All zones off
+            </button>
+        </div>
+    </header>
+    <main class="wrap">
+        <div class="toolbar">
+            <nav aria-label="Controller">
+                <button data-page="manual" aria-pressed="true">Manual</button>
+                <button data-page="programs">Programs</button>
+                <button data-page="settings">Zones &amp; backup</button>
+                <button data-page="devices" id="deviceTab" hidden>Trusted devices</button>
+            </nav>
+            <button id="logout" hidden>Log out</button>
+        </div>
+        <section class="login" id="secureLink" hidden>
+            <h2>Viewing only</h2>
+            <p>Open the secure controller to unlock this browser. All zones off still works here.</p>
+            <a id="httpsLink" class="primary">Open HTTPS controller</a>
+        </section>
+        <section class="login" id="access" hidden>
+            <form id="unlock" method="post" action="/auth/unlock">
+                <h2>Unlock controller</h2>
+                <div class="keyField">
+                    <label for="key">Control key</label>
+                    <span id="keyLength"></span>
+                    <div>
+                        <input type="password" id="key" name="key" autocomplete="current-password"
+                            autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="256">
+                        <button id="showKey" type="button" aria-controls="key">Show</button>
+                    </div>
+                </div>
+                <label>Device name<input type="text" id="deviceName" required maxlength="60" autocomplete="off" placeholder="My phone"></label>
+                <label class="check"><input type="checkbox" id="remember" checked>Remember this device for 365 days</label>
+                <button class="primary" id="unlockButton" type="submit">Unlock</button>
+                <p id="keyError" role="alert" hidden></p>
+            </form>
+        </section>
+        <div class="heading">
+            <h1 id="title">Manual watering</h1>
+            <div id="state" role="status">Checking controller…</div>
+        </div>
+        <div id="run" hidden>
+            <strong id="runName"></strong>
+            <label id="pauseLabel">Pause (min) <input id="pauseFor" type="number" value="5" min="1" max="1440" required></label>
+            <button id="pause">Pause</button>
+            <button id="resume">Resume</button>
+            <button id="next">Next zone</button>
+            <button id="end">Stop program</button>
+        </div>
+        <div id="notice" role="alert" hidden></div>
+        <div id="pauseBanner" role="status" hidden></div>
+        <section id="devices" hidden>
+            <div class="line">
+                <h2>Browser sessions</h2>
+                <button id="reloadDevices">Refresh</button>
+            </div>
+            <p>Revoke access to require the control key again. Each browser has its own session.</p>
+            <div id="deviceList"></div>
+        </section>
+        <div class="layout" id="manual">
+            <section id="tapPanel">
+                <label class="check"><input type="checkbox" id="oneTap" autocomplete="off" disabled>One-tap watering</label>
+                <p id="tapHelp">Select a zone, then press Start.</p>
+            </section>
+            <section class="map-panel">
+                <div class="line">
+                    <h2>Yard map</h2>
+                    <div class="legend"><span>Selected</span><span>Running</span></div>
+                </div>
+                <div class="map">
+                    <img src="images/Map/YardWithSprinklers.png" width="568" height="417" alt="Overhead view of the sprinkler layout">
+                    <img id="overlay" alt="" hidden>
+                    <svg id="markers" viewBox="0 0 568 417" aria-hidden="true"></svg>
+                </div>
+                <p>Choose a number on the map or keypad. Zone 15 is on the keypad only.</p>
+            </section>
+            <section class="controls">
+                <div class="line">
+                    <h2>Zone</h2>
+                    <strong id="selection"></strong>
+                </div>
+                <div id="zones" role="group" aria-label="Select a zone"></div>
+                <h2>Run time</h2>
+                <div class="presets" role="group" aria-label="Run time">
+                    <button data-seconds="10">10 sec</button>
+                    <button data-seconds="60">1 min</button>
+                    <button data-seconds="300">5 min</button>
+                    <button data-seconds="600">10 min</button>
+                    <button data-seconds="0">Custom</button>
+                </div>
+                <label id="custom" hidden>Minutes (1–60)
+                    <input type="number" min="1" max="60" required value="15" id="minutes" inputmode="numeric">
+                </label>
+                <button type="button" id="start" disabled>Start zone 1</button>
+                <p id="hint"></p>
+            </section>
+        </div>
+        <div id="programs" hidden>
+            <section class="schedule">
+                <div><h2 id="autoState">Automatic watering off</h2><p id="clock"></p></div>
+                <button id="automatic">Enable automatic watering</button>
+                <form id="schedulePause">
+                    <div>
+                        <h2>Pause automatic watering</h2>
+                        <p id="pauseHelp">Skip scheduled starts until local midnight. Today counts as day one.</p>
+                    </div>
+                    <div class="holdActions">
+                        <label for="holdDays">Days</label>
+                        <input type="number" min="1" max="365" step="1" value="1" inputmode="numeric" id="holdDays" required>
+                        <button type="submit" id="hold" disabled>Pause</button>
+                        <button type="button" id="endHold" hidden>Resume now</button>
+                    </div>
+                </form>
+            </section>
+            <div class="layout edit-layout">
+                <section>
+                    <div class="line"><h2>Saved programs</h2><button id="add">+ New</button></div>
+                    <div id="list"></div>
+                    <p>Run once starts the saved program immediately, even when automatic watering is off.</p>
+                </section>
+                <section>
+                    <form id="editor">
+                        <h2 id="editorTitle">New program</h2>
+                        <label>Program name<input id="name" required maxlength="60" placeholder="Morning lawn"></label>
+                        <div class="pair">
+                            <label>Start time<input id="time" type="time" required value="06:00"></label>
+                            <label>Repeat<select id="repeat">
+                                <option value="2">Every day</option>
+                                <option value="0">Odd dates</option>
+                                <option value="1">Even dates</option>
+                                <option value="3">Select weekdays</option>
+                            </select></label>
+                        </div>
+                        <div id="days" hidden></div>
+                        <label class="check"><input type="checkbox" id="enabled"> Include in automatic watering</label>
+                        <div class="line"><h2>Zone minutes</h2><strong id="total"></strong></div>
+                        <p>0 skips a zone. Allow 5 seconds between zones.</p>
+                        <div id="times" class="rows"></div>
+                        <div class="actions"><button type="button" id="delete">Delete</button><button class="primary">Save program</button></div>
+                    </form>
+                </section>
+            </div>
+        </div>
+        <div id="settings" class="layout" hidden>
+            <section>
+                <form id="zoneForm">
+                    <h2>Zone names</h2>
+                    <p>Uncheck a zone to disable it for manual and scheduled watering.</p>
+                    <div id="names" class="rows"></div>
+                    <button class="primary">Save zones</button>
+                </form>
+            </section>
+            <section>
+                <h2>Configuration backup</h2>
+                <p>Save a copy of all programs, zone names and settings.</p>
+                <a class="download" href="/query/programdata" download="SprinklerSetup.json">Download SprinklerSetup.json</a>
+                <h2>Restore a backup</h2>
+                <p>Choose a SprinklerSetup.json file from this controller or the original Windows app. Restoring replaces all programs and zones and turns automatic watering off for review.</p>
+                <input id="file" type="file" accept=".json,application/json" aria-label="Configuration file">
+                <button id="restore">Restore settings</button>
+            </section>
+        </div>
+    </main>
+</body>
+</html>
