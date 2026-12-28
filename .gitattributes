@@ -1,0 +1,2 @@
+# Keep the interpreter line usable when copying the command from Windows to Linux.
+sprinkler.py text eol=lf

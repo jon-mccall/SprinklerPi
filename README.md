@@ -5,11 +5,15 @@ The .NET 11 service runs on Debian Trixie (`armhf`) and handles both manual
 watering and scheduled programs. You can also [run it in simulation](#windows-development-and-publishing)
 without a Pi or relay board.
 
+Use the [Pi command line](#pi-command-line) over SSH to check status, run a
+program, or stop watering without opening a browser.
+
 ## Architecture
 
 ```mermaid
 flowchart TD
     Browser["Browser · yard map and programs"]
+    CLI["Pi command line · sprinkler"]
     Service["systemd user service"]
 
     subgraph Web["SprinklerWeb · ASP.NET Core"]
@@ -30,6 +34,7 @@ flowchart TD
     end
 
     Browser <-->|HTTPS 8443| API
+    CLI <-->|Local HTTP and HTTPS| API
     Service -->|Starts on the Pi| Web
     Sessions <--> Devices[("devices.json")]
     Store <--> Settings[("SprinklerSetup.json and last-slot.json")]
@@ -48,6 +53,61 @@ At startup, `SprinklerMode` selects one of two [output implementations](Web/Valv
 **Simulation** keeps the output states in memory and uses a separate settings
 directory. In either mode, the displayed state reflects the command sent to
 the output. There are no sensors to confirm water flow.
+
+## Pi command line
+
+Run `sprinkler` as the Pi account that runs the web service. Use
+`sprinkler --help` for all commands. Changes go through the running
+controller, so the browser and command line share the same timers and settings.
+
+| Command | Effect |
+| --- | --- |
+| `sprinkler status` | Show the current run, time remaining, automatic watering and faults. |
+| `sprinkler stop` or `sprinkler off` | Cancel the current run, including any paused program. Future schedules stay in place. |
+| `sprinkler programs` | List saved program IDs, start times and inclusion in automatic watering. |
+| `sprinkler start 1` | Run program ID 1 once, even during a schedule delay or with automatic watering off. |
+| `sprinkler zones` | List zone numbers, names and availability. |
+| `sprinkler zone 4 10` | Water zone 4 for 10 minutes. Use 1–60 whole minutes. |
+| `sprinkler pause 15` | Pause the running program for 15 minutes, then resume it automatically. Use 1–1440 minutes. |
+| `sprinkler resume` | Resume a paused program immediately. |
+| `sprinkler delay` | Skip scheduled starts until the next local midnight. |
+| `sprinkler delay 3` | Skip scheduled starts for three calendar days including today. Use 1–365 days. |
+| `sprinkler delay 0` | Clear the schedule delay early. |
+| `sprinkler auto off` | Disable scheduled starts and clear any delay. Requires an idle controller. |
+| `sprinkler auto on` | Enable scheduling for included programs. Requires an idle controller. |
+
+**To stop now and keep automatic watering off**, run `sprinkler stop` and
+then `sprinkler auto off`. A delay only affects future starts. Timed pauses
+apply to programs. For a manual zone, use `stop` and start a new timer when
+ready. Repeating a start for the active zone keeps its original timer.
+
+### Install or update the command
+
+From the repository root on your PC, copy [sprinkler.py](sprinkler.py) to the Pi.
+
+```powershell
+scp sprinkler.py user@hostname:~/
+```
+
+In an SSH session on the Pi, install it for your account.
+
+```sh
+install -Dm755 ~/sprinkler.py ~/.local/bin/sprinkler
+export PATH="$HOME/.local/bin:$PATH"
+sprinkler status
+```
+
+Debian's default login profile adds `~/.local/bin` when the directory exists.
+For a single command from another machine, use
+`ssh user@hostname '~/.local/bin/sprinkler status'`.
+
+The command uses Python 3.13's standard library on Trixie. It reads the
+control key from `~/.config/sprinkler-web/controller.env` for protected
+commands and verifies the Pi hostname against the local `tls/server.pem`.
+Status, lists and emergency stop use loopback HTTP and need no key.
+The [CLI checks](check-cli.py) run with `python3 -B check-cli.py` beside
+`sprinkler.py` on the Pi. They launch a separate authenticated simulator
+using temporary settings and a test key.
 
 ## Web controller
 
